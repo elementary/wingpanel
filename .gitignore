@@ -1,2 +1,5 @@
 *~
 build/
+
+subprojects/**/
+subprojects/.wraplock
