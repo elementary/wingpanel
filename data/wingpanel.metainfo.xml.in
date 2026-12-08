@@ -36,6 +36,27 @@
   <update_contact>contact_AT_elementary.io</update_contact>
 
   <releases>
+    <release version="9.0.0" date="2026-12-08" urgency="medium">
+      <description>
+        <p>Improvements:</p>
+        <ul>
+          <li>Updated translations</li>
+        </ul>
+      </description>
+      <issues>
+        <issue url="https://github.com/elementary/wingpanel/issues/163">Calling IndicatorManager.register_indicator breaks some indicator display widgets</issue>
+        <issue url="https://github.com/elementary/wingpanel/issues/513">Custom icons should be permitted</issue>
+        <issue url="https://github.com/elementary/wingpanel/issues/655">Tooltips position does not correct</issue>
+        <issue url="https://github.com/elementary/wingpanel/issues/656">Design consistency (Gaussain Blur)</issue>
+        <issue url="https://github.com/elementary/wingpanel/issues/657">Wingpanel theming</issue>
+        <issue url="https://github.com/elementary/wingpanel/issues/693">Wingpanel width not updating upon display resolution change, elementary OS 9 Daily</issue>
+        <issue url="https://github.com/elementary/wingpanel/issues/702">Blur region is incorrect</issue>
+        <issue url="https://github.com/elementary/wingpanel/issues/710">Indicator cycling is broken</issue>
+        <issue url="https://github.com/elementary/wingpanel/issues/726">Pressing Super keyboard shortcut to open Applications Menu again make it unrespond</issue>
+        <issue url="https://github.com/elementary/panel-notifications/issues/313">Open with a keyboard shortcut</issue>
+      </issues>
+    </release>
+
     <release version="8.0.4" date="2025-12-02" urgency="medium">
       <description>
         <p>Improvements:</p>
