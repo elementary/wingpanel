@@ -129,26 +129,24 @@ public class WingpanelInterface.FocusManager : Object {
 
                     var dx = start_x - current_x;
                     var dy = start_y - current_y;
+#if HAS_MUTTER51
+                    var drag_threshold = Main.wm.stage.get_context ().get_settings ().dnd_drag_threshold;
+#else
                     var drag_threshold = Clutter.Settings.get_default ().dnd_drag_threshold;
+#endif
                     if (dx * dx + dy * dy < drag_threshold * drag_threshold) {
                         return Clutter.EVENT_PROPAGATE;
                     }
-#if HAS_MUTTER49
                     window.begin_grab_op (
                         Meta.GrabOp.MOVING,
-                        Clutter.get_default_backend ().get_sprite (Main.wm.stage, event),
-                        event.get_time (),
-                        { x, y }
-                    );
+#if HAS_MUTTER51
+                        Main.wm.stage.get_context ().get_backend ().get_sprite (Main.wm.stage, event),
 #else
-                    window.begin_grab_op (
-                        Meta.GrabOp.MOVING,
-                        event.get_device (),
-                        event.get_event_sequence (),
+                        Clutter.get_default_backend ().get_sprite (Main.wm.stage, event),
+#endif
                         event.get_time (),
                         { x, y }
                     );
-#endif
                 }
 
                 wm.pop_modal (proxy);
