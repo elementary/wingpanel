@@ -26,7 +26,7 @@ public class Sample.Indicator : Wingpanel.Indicator {
     private Gtk.Overlay display_widget;
 
     /* The main widget that is displayed in the popover */
-    private Gtk.Grid main_widget;
+    private Gtk.Box main_widget;
 
     public Indicator () {
         /* Some information about the indicator */
@@ -57,15 +57,15 @@ public class Sample.Indicator : Wingpanel.Indicator {
         };
 
         var hide_button = new Gtk.Button.with_label (_("Hide me!"));
-        hide_button.get_style_context ().add_class (Gtk.STYLE_CLASS_FLAT);
-        hide_button.get_style_context ().add_class (Gtk.STYLE_CLASS_MENUITEM);
+        hide_button.get_style_context ().add_class (Granite.STYLE_CLASS_FLAT);
+        hide_button.get_style_context ().add_class (Granite.STYLE_CLASS_MENUITEM);
 
         var compositing_switch = new Granite.SwitchModelButton (_("Composited Icon"));
 
-        main_widget = new Gtk.Grid ();
-        main_widget.attach (hide_button, 0, 0);
-        main_widget.attach (separator, 0, 1);
-        main_widget.attach (compositing_switch, 0, 2);
+        main_widget = new Gtk.Box (VERTICAL, 0);
+        main_widget.append (hide_button);
+        main_widget.append (separator);
+        main_widget.append (compositing_switch);
 
         /* Indicator should be visible at startup */
         this.visible = true;
@@ -110,12 +110,12 @@ public class Sample.Indicator : Wingpanel.Indicator {
  * This method is called once after your plugin has been loaded.
  * Create and return your indicator here if it should be displayed on the current server.
  */
-public Wingpanel.Indicator? get_indicator (Module module, Wingpanel.IndicatorManager.ServerType server_type) {
+public Wingpanel.Indicator? get_indicator (Module module, Wingpanel.ServerType server_type) {
     /* A small message for debugging reasons */
     debug ("Activating Sample Indicator");
 
     /* Check which server has loaded the plugin */
-    if (server_type != Wingpanel.IndicatorManager.ServerType.SESSION) {
+    if (server_type != Wingpanel.ServerType.SESSION) {
         /* We want to display our sample indicator only in the "normal" session, not on the login screen, so stop here! */
         return null;
     }

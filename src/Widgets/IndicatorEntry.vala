@@ -17,11 +17,10 @@
  * Boston, MA 02110-1301 USA.
  */
 
-public class Wingpanel.Widgets.IndicatorEntry : Gtk.EventBox {
+public class Wingpanel.Widgets.IndicatorEntry : Granite.Bin {
     public Indicator base_indicator { get; construct; }
     public Services.PopoverManager popover_manager { get; construct; }
 
-    public IndicatorBar? indicator_bar;
     public Gtk.Widget display_widget { get; private set; }
 
     private Gtk.Widget _indicator_widget = null;
@@ -35,10 +34,13 @@ public class Wingpanel.Widgets.IndicatorEntry : Gtk.EventBox {
         }
     }
 
-    private Gtk.Revealer revealer;
+    public bool should_show_indicator {
+        get {
+            return revealer.reveal_child || revealer.child_revealed;
+        }
+    }
 
-    private Gtk.GestureMultiPress gesture_controller;
-    private Gtk.EventControllerMotion motion_controller;
+    private Gtk.Revealer revealer;
 
     public IndicatorEntry (Indicator base_indicator, Services.PopoverManager popover_manager) {
         Object (
@@ -47,8 +49,11 @@ public class Wingpanel.Widgets.IndicatorEntry : Gtk.EventBox {
         );
     }
 
+    class construct {
+        set_css_name ("indicator");
+    }
+
     construct {
-        can_focus = false;
         display_widget = base_indicator.get_display_widget ();
         halign = Gtk.Align.START;
         name = base_indicator.code_name + "/entry";
@@ -60,60 +65,49 @@ public class Wingpanel.Widgets.IndicatorEntry : Gtk.EventBox {
         revealer = new Gtk.Revealer () {
             child = display_widget
         };
-        revealer.get_style_context ().add_class ("composited-indicator");
+        revealer.add_css_class ("composited-indicator");
 
-        add (revealer);
-
-        if (base_indicator.visible) {
-            popover_manager.register_indicator (this);
+        switch (base_indicator.code_name) {
+            case Indicator.APP_LAUNCHER:
+                revealer.transition_type = SLIDE_RIGHT;
+                break;
+            case Indicator.DATETIME:
+                revealer.transition_type = SLIDE_DOWN;
+                break;
+            default:
+                revealer.transition_type = SLIDE_LEFT;
+                break;
         }
 
-        base_indicator.close.connect (() => {
-            popover_manager.close ();
-        });
+        revealer.notify["child-revealed"].connect (() => notify_property ("should-show-indicator"));
+        revealer.notify["reveal-child"].connect (() => notify_property ("should-show-indicator"));
+
+        child = revealer;
+
+        base_indicator.close.connect (() => popover_manager.current_indicator = null);
 
         base_indicator.notify["visible"].connect (() => {
-            if (indicator_bar != null) {
-                /* order will be changed so close all open popovers */
-                popover_manager.close ();
+            popover_manager.current_indicator = null; // order will be changed so close open popover
 
-                if (base_indicator.visible) {
-                    popover_manager.register_indicator (this);
-                    indicator_bar.insert_sorted (this);
-                    set_reveal (base_indicator.visible);
-                } else {
-                    set_reveal (base_indicator.visible);
-                    popover_manager.unregister_indicator (this);
-                    // reorder indicators when indicator is invisible
-                    display_widget.unmap.connect (indicator_unmapped);
-                }
-            } else {
-                set_reveal (base_indicator.visible);
-            }
+            set_reveal (base_indicator.visible);
         });
 
-        add_events (Gdk.EventMask.SCROLL_MASK);
-        add_events (Gdk.EventMask.SMOOTH_SCROLL_MASK);
+        var gesture_controller = new Gtk.GestureClick ();
+        add_controller (gesture_controller);
 
-        scroll_event.connect ((e) => {
-            return display_widget.scroll_event (e);
+        gesture_controller.pressed.connect ((_gesture_controller, n_press, x, y) => {
+            popover_manager.current_indicator = popover_manager.current_indicator == this ? null : this;
+            _gesture_controller.set_state (CLAIMED);
         });
 
-        button_press_event.connect ((e) => display_widget.button_press_event (e));
-
-        gesture_controller = new Gtk.GestureMultiPress (this);
-        gesture_controller.pressed.connect (() => {
-            popover_manager.current_indicator = this;
-            gesture_controller.set_state (CLAIMED);
-        });
-
-        motion_controller = new Gtk.EventControllerMotion (this) {
+        var motion_controller = new Gtk.EventControllerMotion () {
             propagation_phase = CAPTURE
         };
+        add_controller (motion_controller);
 
         motion_controller.enter.connect (() => {
             // If something is open and it's not us, open us. This implements the scrubbing behavior
-            if (popover_manager.current_indicator != null && !popover_manager.get_visible (this)) {
+            if (popover_manager.current_indicator != null && popover_manager.current_indicator != this) {
                 popover_manager.current_indicator = this;
             }
         });
@@ -121,20 +115,47 @@ public class Wingpanel.Widgets.IndicatorEntry : Gtk.EventBox {
         set_reveal (base_indicator.visible);
     }
 
-    private void indicator_unmapped () {
-        base_indicator.get_display_widget ().unmap.disconnect (indicator_unmapped);
-        indicator_bar.remove (this);
-    }
-
-    public void set_transition_type (Gtk.RevealerTransitionType transition_type) {
-        revealer.set_transition_type (transition_type);
-    }
-
     private void set_reveal (bool reveal) {
-        if (!reveal && popover_manager.get_visible (this)) {
+        if (!reveal && popover_manager.current_indicator == this) {
             popover_manager.current_indicator = null;
         }
 
         revealer.set_reveal_child (reveal);
+    }
+
+    public static int compare_func (Wingpanel.Widgets.IndicatorEntry? a, Wingpanel.Widgets.IndicatorEntry? b) {
+        if (a == null) {
+            return (b == null) ? 0 : -1;
+        }
+
+        if (b == null) {
+            return 1;
+        }
+
+        int order = get_order (a) - get_order (b);
+
+        /*
+         * Whenever two different entries  are not part of the default order list,
+         * we sort them using their individual name hints.
+         */
+        if (order == 0) {
+            order = strcmp (a.base_indicator.code_name.down (), b.base_indicator.code_name.down ());
+        }
+
+        return order.clamp (-1, 1);
+    }
+
+    private static int get_order (Wingpanel.Widgets.IndicatorEntry node) {
+        switch (node.base_indicator.code_name) {
+            case Indicator.NIGHT_LIGHT: return 1;
+            case Indicator.KEYBOARD: return 2;
+            case Indicator.SOUND: return 3;
+            case Indicator.NETWORK: return 4;
+            case Indicator.BLUETOOTH: return 5;
+            case Indicator.POWER: return 6;
+            case Indicator.MESSAGES: return 7;
+            case Indicator.QUICKSETTINGS: return 8;
+            default: return 0;
+        }
     }
 }

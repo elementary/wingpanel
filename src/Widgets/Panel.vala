@@ -17,20 +17,16 @@
  * Boston, MA 02110-1301 USA.
  */
 
-public class Wingpanel.Widgets.Panel : Gtk.EventBox {
+public class Wingpanel.Widgets.Panel : Granite.Bin {
     private static Settings panel_settings = new Settings ("io.elementary.desktop.wingpanel");
 
     public Services.PopoverManager popover_manager { get; construct; }
 
-    private IndicatorBar right_menubar;
-    private IndicatorBar left_menubar;
-    private IndicatorBar center_menubar;
+    private ListStore all_indicator_entries;
+    private Gtk.CustomFilter visible_indicator_entries_filter;
+    private Gtk.FilterListModel visible_indicator_entries;
+    private Gtk.SortListModel sorted_indicator_entries;
 
-    private unowned Gtk.StyleContext style_context;
-    private Gtk.CssProvider? style_provider = null;
-
-    private Gtk.GestureMultiPress gesture_controller;
-    private Gtk.EventControllerScroll scroll_controller;
     private double current_scroll_delta = 0;
 
     public Panel (Services.PopoverManager popover_manager) {
@@ -42,54 +38,72 @@ public class Wingpanel.Widgets.Panel : Gtk.EventBox {
     }
 
     construct {
-        height_request = 30;
         hexpand = true;
         vexpand = true;
-        valign = START;
 
-        left_menubar = new IndicatorBar () {
-            halign = START
-        };
+        all_indicator_entries = new ListStore (typeof (IndicatorEntry));
 
-        center_menubar = new IndicatorBar ();
+        visible_indicator_entries_filter = new Gtk.CustomFilter (visible_indicators_filter_func);
+        visible_indicator_entries = new Gtk.FilterListModel (
+            all_indicator_entries,
+            visible_indicator_entries_filter
+        );
 
-        right_menubar = new IndicatorBar () {
-            halign = END
-        };
+        sorted_indicator_entries = new Gtk.SortListModel (
+            visible_indicator_entries,
+            new Gtk.CustomSorter (IndicatorEntry.compare_func)
+        );
 
-        var box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        box.pack_start (left_menubar);
-        box.set_center_widget (center_menubar);
-        box.pack_end (right_menubar);
+        var left_indicator_entries = new Gtk.FilterListModel (
+            sorted_indicator_entries,
+            new Gtk.CustomFilter (left_indicators_filter_func)
+        );
+        var center_indicator_entries = new Gtk.FilterListModel (
+            sorted_indicator_entries,
+            new Gtk.CustomFilter (center_indicators_filter_func)
+        );
+        var right_indicator_entries = new Gtk.FilterListModel (
+            sorted_indicator_entries,
+            new Gtk.CustomFilter (right_indicators_filter_func)
+        );
 
-        add (box);
+        var left_menubar = new IndicatorBar (left_indicator_entries);
 
-        unowned IndicatorManager indicator_manager = IndicatorManager.get_default ();
+        var center_menubar = new IndicatorBar (center_indicator_entries);
+
+        var right_menubar = new IndicatorBar (right_indicator_entries);
+
+        var center_box = new Gtk.CenterBox ();
+        center_box.set_start_widget (left_menubar);
+        center_box.set_center_widget (center_menubar);
+        center_box.set_end_widget (right_menubar);
+
+        child = center_box;
+
+        unowned var indicator_manager = IndicatorManager.get_default ();
         indicator_manager.indicator_added.connect (add_indicator);
         indicator_manager.indicator_removed.connect (remove_indicator);
 
-        indicator_manager.get_indicators ().@foreach ((indicator) => {
+        foreach (var indicator in indicator_manager.get_indicators ()) {
             add_indicator (indicator);
+        }
 
-            return true;
-        });
+        var gesture_controller = new Gtk.GestureClick ();
+        add_controller (gesture_controller);
 
-        style_context = get_style_context ();
-
-        Services.BackgroundManager.get_default ().background_state_changed.connect (update_background);
-
-        gesture_controller = new Gtk.GestureMultiPress (this);
-        gesture_controller.pressed.connect ((n_press, x, y) => {
+        gesture_controller.pressed.connect ((_gesture_controller, n_press, x, y) => {
             begin_drag (x, y);
-            gesture_controller.set_state (CLAIMED);
-            gesture_controller.reset ();
+            _gesture_controller.set_state (CLAIMED);
+            _gesture_controller.reset ();
         });
 
-        scroll_controller = new Gtk.EventControllerScroll (this, BOTH_AXES);
+        var scroll_controller = new Gtk.EventControllerScroll (BOTH_AXES);
+        add_controller (scroll_controller);
+
         scroll_controller.scroll_end.connect (() => current_scroll_delta = 0);
         scroll_controller.scroll.connect ((dx, dy) => {
             if (!panel_settings.get_boolean ("scroll-to-switch-workspaces")) {
-                return;
+                return Gdk.EVENT_PROPAGATE;
             }
 
             if (current_scroll_delta == 0) {
@@ -98,37 +112,60 @@ public class Wingpanel.Widgets.Panel : Gtk.EventBox {
 
             current_scroll_delta += dx + dy;
 
-            if (current_scroll_delta.abs () > 10) { //TODO: Check whether 10 is good here.
+            if (current_scroll_delta.abs () > 1) { // Balance between reactive and ignoring misinput
                 current_scroll_delta = 0;
             }
         });
+
+        var cycle_action = new SimpleAction ("cycle", null);
+        cycle_action.activate.connect (() => cycle (TAB_FORWARD));
+
+        var cycle_back_action = new SimpleAction ("cycle-back", null);
+        cycle_back_action.activate.connect (() => cycle (TAB_BACKWARD));
+
+        var action_group = new SimpleActionGroup ();
+        action_group.add_action (cycle_action);
+        action_group.add_action (cycle_back_action);
+
+        insert_action_group ("panel", action_group);
+
+        var cycle_shortcut = new Gtk.Shortcut (
+            new Gtk.KeyvalTrigger (Gdk.Key.Tab, CONTROL_MASK),
+            new Gtk.NamedAction ("panel.cycle")
+        );
+        var cycle_back_shortcut = new Gtk.Shortcut (
+            new Gtk.KeyvalTrigger (Gdk.Key.Tab, CONTROL_MASK | SHIFT_MASK),
+            new Gtk.NamedAction ("panel.cycle-back")
+        );
+
+        var shortcut_controller = new Gtk.ShortcutController () {
+            propagation_phase = CAPTURE,
+            propagation_limit = NONE // we need to listen to popover events
+        };
+        shortcut_controller.add_shortcut (cycle_shortcut);
+        shortcut_controller.add_shortcut (cycle_back_shortcut);
+
+        add_controller (shortcut_controller);
     }
 
     private void begin_drag (double x, double y) {
-        var window = get_window ();
-        if (window == null) {
-            return;
-        }
-
-        window.get_display ().get_default_seat ().ungrab ();
-
-        popover_manager.close ();
+        popover_manager.current_indicator = null;
 
         var background_manager = Services.BackgroundManager.get_default ();
         background_manager.begin_grab_focused_window ((int) x, (int) y);
     }
 
-    public void cycle (bool forward) {
+    private void cycle (Gtk.DirectionType direction) {
         var current = popover_manager.current_indicator;
         if (current == null) {
             return;
         }
 
         IndicatorEntry? sibling;
-        if (forward) {
-            sibling = get_next_sibling (current);
+        if (direction == TAB_FORWARD) {
+            sibling = get_next_indicator (current);
         } else {
-            sibling = get_previous_sibling (current);
+            sibling = get_previous_indicator (current);
         }
 
         if (sibling != null) {
@@ -136,190 +173,83 @@ public class Wingpanel.Widgets.Panel : Gtk.EventBox {
         }
     }
 
-    private IndicatorEntry? get_next_sibling (IndicatorEntry current) {
-        IndicatorEntry? sibling = null;
-
-        switch (current.base_indicator.code_name) {
-            case Indicator.APP_LAUNCHER:
-                var children = left_menubar.get_children ();
-                int index = children.index (current);
-                if (index == -1) {
-                    break;
-                } else if (index < children.length () - 1) { // Has more than one indicator in the left menubar
-                    sibling = children.nth_data (index + 1) as IndicatorEntry;
-                } else { // No more indicators on the left
-                    var center_children = center_menubar.get_children ();
-                    if (center_children.length () > 0) {
-                        sibling = center_children.first ().data as IndicatorEntry;
-                    }
-                }
-
+    private IndicatorEntry get_next_indicator (IndicatorEntry current) {
+        var current_entry_pos = 0u;
+        for (var i = 0; i < sorted_indicator_entries.get_n_items (); i++) {
+            var indicator_entry = (IndicatorEntry) sorted_indicator_entries.get_item (i);
+            if (indicator_entry == current) {
+                current_entry_pos = i;
                 break;
-            case Indicator.DATETIME:
-                var children = center_menubar.get_children ();
-                int index = children.index (current);
-                if (index == -1) {
-                    break;
-                } else if (index < children.length () - 1) { // Has more than one indicator in the center menubar
-                    sibling = children.nth_data (index + 1) as IndicatorEntry;
-                } else { // No more indicators on the center
-                    var right_children = right_menubar.get_children ();
-                    if (right_children.length () > 0) {
-                        sibling = right_children.first ().data as IndicatorEntry;
-                    }
-                }
-
-                break;
-            default:
-                var children = right_menubar.get_children ();
-                int index = children.index (current);
-                if (index == -1) {
-                    break;
-                } else if (index < children.length () - 1) { // Has more than one indicator in the right menubar
-                    sibling = children.nth_data (index + 1) as IndicatorEntry;
-                } else { // No more indicators on the right
-                    var left_children = left_menubar.get_children ();
-                    if (left_children.length () > 0) {
-                        sibling = left_children.first ().data as IndicatorEntry;
-                    }
-                }
-
-                break;
+            }
         }
 
-        return sibling;
+        var new_entry_pos = (current_entry_pos + 1).clamp (0, sorted_indicator_entries.get_n_items ());
+        return (IndicatorEntry) sorted_indicator_entries.get_item (new_entry_pos);
     }
 
-    private IndicatorEntry? get_previous_sibling (IndicatorEntry current) {
-        IndicatorEntry? sibling = null;
-
-        switch (current.base_indicator.code_name) {
-            case Indicator.APP_LAUNCHER:
-                var children = left_menubar.get_children ();
-                int index = children.index (current);
-                if (index == -1) {
-                    break;
-                } else if (index != 0) { // Is not the first indicator in the left menubar
-                    sibling = children.nth_data (index - 1) as IndicatorEntry;
-                } else { // No more indicators on the left
-                    var right_children = right_menubar.get_children ();
-                    if (right_children.length () > 0) {
-                        sibling = right_children.last ().data as IndicatorEntry;
-                    }
-                }
-
+    private IndicatorEntry? get_previous_indicator (IndicatorEntry current) {
+        var current_entry_pos = 0u;
+        for (var i = 0; i < sorted_indicator_entries.get_n_items (); i++) {
+            var indicator_entry = (IndicatorEntry) sorted_indicator_entries.get_item (i);
+            if (indicator_entry == current) {
+                current_entry_pos = i;
                 break;
-            case Indicator.DATETIME:
-                var children = center_menubar.get_children ();
-                int index = children.index (current);
-                if (index == -1) {
-                    break;
-                } else if (index != 0) { // Is not the first indicator in the center menubar
-                    sibling = children.nth_data (index - 1) as IndicatorEntry;
-                } else { // No more indicators on the center
-                    var left_children = left_menubar.get_children ();
-                    if (left_children.length () > 0) {
-                        sibling = left_children.last ().data as IndicatorEntry;
-                    }
-                }
-
-                break;
-            default:
-                var children = right_menubar.get_children ();
-                int index = children.index (current);
-                if (index == -1) {
-                    break;
-                } else if (index != 0) { // Is not the first indicator in the right menubar
-                    sibling = children.nth_data (index - 1) as IndicatorEntry;
-                } else { // No more indicators on the right
-                    var center_children = center_menubar.get_children ();
-                    if (center_children.length () > 0) {
-                        sibling = center_children.last ().data as IndicatorEntry;
-                    }
-                }
-
-                break;
+            }
         }
 
-        return sibling;
+        var new_entry_pos = (current_entry_pos - 1).clamp (0, sorted_indicator_entries.get_n_items ());
+        return (IndicatorEntry) sorted_indicator_entries.get_item (new_entry_pos);
     }
 
     private void add_indicator (Indicator indicator) {
         var indicator_entry = new IndicatorEntry (indicator, popover_manager);
 
-        switch (indicator.code_name) {
-            case Indicator.APP_LAUNCHER:
-                indicator_entry.set_transition_type (Gtk.RevealerTransitionType.SLIDE_RIGHT);
-                left_menubar.add (indicator_entry);
-                break;
-            case Indicator.DATETIME:
-                indicator_entry.set_transition_type (Gtk.RevealerTransitionType.SLIDE_DOWN);
-                center_menubar.add (indicator_entry);
-                break;
-            default:
-                indicator_entry.set_transition_type (Gtk.RevealerTransitionType.SLIDE_LEFT);
-                right_menubar.insert_sorted (indicator_entry);
-                break;
-        }
+        all_indicator_entries.append (indicator_entry);
 
-        indicator_entry.show_all ();
+        indicator_entry.notify["should-show-indicator"].connect (() =>
+            visible_indicator_entries_filter.changed (DIFFERENT)
+        );
     }
 
     private void remove_indicator (Indicator indicator) {
-        left_menubar.remove_indicator (indicator);
-        center_menubar.remove_indicator (indicator);
-        right_menubar.remove_indicator (indicator);
+        for (var i = 0; i < all_indicator_entries.get_n_items (); i++) {
+            var indicator_entry = (IndicatorEntry) all_indicator_entries.get_item (i);
+            if (indicator_entry.base_indicator == indicator) {
+                all_indicator_entries.remove (i);
+            }
+        }
     }
 
-    private void update_background (Services.BackgroundState state, uint animation_duration) {
-        if (style_provider == null) {
-            style_provider = new Gtk.CssProvider ();
-            style_context.add_provider (style_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
-        }
+    private static bool visible_indicators_filter_func (Object item) requires (item is IndicatorEntry) {
+        return ((IndicatorEntry) item).should_show_indicator;
+    }
 
-        string css = """
-            .panel {
-                transition: all %ums cubic-bezier(0.4, 0, 0.2, 1);
+    private static bool left_indicators_filter_func (Object item) requires (item is IndicatorEntry) {
+        return ((IndicatorEntry) item).base_indicator.code_name == Indicator.APP_LAUNCHER;
+    }
+
+    private static bool center_indicators_filter_func (Object item) requires (item is IndicatorEntry) {
+        return ((IndicatorEntry) item).base_indicator.code_name == Indicator.DATETIME;
+    }
+
+    private static bool right_indicators_filter_func (Object item) requires (item is IndicatorEntry) {
+        return !left_indicators_filter_func (item) && !center_indicators_filter_func (item);
+    }
+
+    public void toggle_indicator (string name) {
+        IndicatorEntry? indicator_entry_to_toggle = null;
+        for (var i = 0; i < visible_indicator_entries.get_n_items (); i++) {
+            var indicator_entry = (IndicatorEntry) visible_indicator_entries.get_item (i);
+            if (indicator_entry.base_indicator.code_name == name) {
+                indicator_entry_to_toggle = indicator_entry;
+                break;
             }
-        """.printf (animation_duration);
-
-        try {
-            style_provider.load_from_data (css, css.length);
-        } catch (Error e) {
-            warning ("Parsing own style configuration failed: %s", e.message);
         }
 
-        switch (state) {
-            case Services.BackgroundState.DARK :
-                style_context.add_class ("color-light");
-                style_context.remove_class ("color-dark");
-                style_context.remove_class ("maximized");
-                style_context.remove_class ("translucent");
-                break;
-            case Services.BackgroundState.LIGHT:
-                style_context.add_class ("color-dark");
-                style_context.remove_class ("color-light");
-                style_context.remove_class ("maximized");
-                style_context.remove_class ("translucent");
-                break;
-            case Services.BackgroundState.MAXIMIZED:
-                style_context.add_class ("maximized");
-                style_context.remove_class ("color-light");
-                style_context.remove_class ("color-dark");
-                style_context.remove_class ("translucent");
-                break;
-            case Services.BackgroundState.TRANSLUCENT_DARK:
-                style_context.add_class ("translucent");
-                style_context.add_class ("color-light");
-                style_context.remove_class ("color-dark");
-                style_context.remove_class ("maximized");
-                break;
-            case Services.BackgroundState.TRANSLUCENT_LIGHT:
-                style_context.add_class ("translucent");
-                style_context.add_class ("color-dark");
-                style_context.remove_class ("color-light");
-                style_context.remove_class ("maximized");
-                break;
-        }
+        popover_manager.current_indicator = (
+            popover_manager.current_indicator == indicator_entry_to_toggle ?
+            null :
+            indicator_entry_to_toggle
+        );
     }
 }

@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2011-2015 Wingpanel Developers (http://launchpad.net/wingpanel)
+ *               2026 elementary, Inc. (https://elementary.io)
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public
@@ -18,181 +19,115 @@
  */
 
 public class Wingpanel.PanelWindow : Gtk.Window {
-    public Services.PopoverManager popover_manager;
+    private class BottomMargin : Gtk.Widget {
+        public const int SIZE = 64;
 
+        construct {
+            height_request = SIZE;
+        }
+    }
+
+    private Services.PopoverManager popover_manager;
     private Widgets.Panel panel;
-    private Gtk.EventControllerKey key_controller; // For keeping in memory
-    private Gtk.Revealer revealer;
-    private int monitor_width;
-    private int monitor_height;
-    private int panel_height;
-    private bool expanded = false;
 
     private Pantheon.Desktop.Shell? desktop_shell;
     private Pantheon.Desktop.Panel? desktop_panel;
+    private bool initialized_background_manager = false;
 
-    public PanelWindow (Gtk.Application application) {
-        Object (
-            application: application,
-            app_paintable: true,
-            decorated: false,
-            resizable: false,
-            skip_pager_hint: true,
-            skip_taskbar_hint: true,
-            vexpand: false
-        );
+    private Gtk.CssProvider? style_provider = null;
 
-        var app_provider = new Gtk.CssProvider ();
-        app_provider.load_from_resource ("io/elementary/wingpanel/Application.css");
-        Gtk.StyleContext.add_provider_for_screen (Gdk.Screen.get_default (), app_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
-
-        this.screen.size_changed.connect (update_panel_dimensions);
-        this.screen.monitors_changed.connect (update_panel_dimensions);
-        this.screen_changed.connect (update_visual);
-
-        update_visual ();
-
-        popover_manager = new Services.PopoverManager (this);
+    construct {
+        popover_manager = new Services.PopoverManager ();
 
         panel = new Widgets.Panel (popover_manager);
         panel.realize.connect (on_realize);
 
-        var cycle_action = new SimpleAction ("cycle", null);
-        cycle_action.activate.connect (() => panel.cycle (true));
+        var box = new Gtk.Box (VERTICAL, 0);
+        box.append (panel);
+        box.append (new BottomMargin ());
 
-        var cycle_back_action = new SimpleAction ("cycle-back", null);
-        cycle_back_action.activate.connect (() => panel.cycle (false));
+        child = box;
+        remove_css_class (Granite.STYLE_CLASS_BACKGROUND);
+        decorated = false;
+        resizable = false;
 
-        application.add_action (cycle_action);
-        application.add_action (cycle_back_action);
-        application.set_accels_for_action ("app.cycle", {"<Control>Tab"});
-        application.set_accels_for_action ("app.cycle-back", {"<Control><Shift>Tab"});
+        popover_manager.notify["indicator-open"].connect (() => {
+            if (!popover_manager.indicator_open) {
+                Services.BackgroundManager.get_default ().restore_window ();
+                return;
+            } else {
+                Services.BackgroundManager.get_default ().remember_window ();
 
-        revealer = new Gtk.Revealer () {
-            child = panel,
-            reveal_child = true,
-            transition_type = NONE
-        };
+                desktop_panel?.focus ();
+            }
+        });
 
-        child = revealer;
-
-        key_controller = new Gtk.EventControllerKey (this);
-        key_controller.key_pressed.connect (on_key_pressed);
-
-        panel.size_allocate.connect (update_panel_dimensions);
+        Services.BackgroundManager.get_default ().background_state_changed.connect (update_background);
     }
 
     private void on_realize () {
-        update_panel_dimensions ();
-        Services.BackgroundManager.initialize (panel_height);
+        unowned var surface = (Gdk.Toplevel) get_surface ();
+        surface.compute_size.connect (on_compute_size);
+        surface.layout.connect (on_layout);
 
-        if (Gdk.Display.get_default () is Gdk.Wayland.Display) {
-            // We have to wrap in Idle otherwise the Meta.Window of the WaylandSurface in Gala is still null
-            Idle.add_once (init_wl);
-        } else {
-            init_x ();
+        surface.enter_monitor.connect (on_enter_monitor);
+
+        surface.notify["state"].connect (on_toplevel_state_changed);
+
+        init_wl ();
+    }
+
+    private static void on_compute_size (Gdk.ToplevelSize top_level_size) {
+        /* +1 to make sure that even with fractional scaling there are
+           no gaps between wingpanel and a maximized window. Currently with
+           certain scale factors and the current CSS we might end up with a gap
+           because we cover half a pixel. We can solve this properly in Gtk 4.24
+           with Gtk.Snapshot.set_snap (see https://blogs.gnome.org/gtk/2026/05/28/snapping/),
+           but for now lets work around it */
+        top_level_size.set_shadow_width (0, 0, 0, BottomMargin.SIZE + 1);
+    }
+
+    private void on_layout (Gdk.Surface surface, int width, int height) {
+        surface.set_input_region (
+            new Cairo.Region.rectangle ({
+                0, 0, width, height - BottomMargin.SIZE
+            })
+        );
+
+        if (!initialized_background_manager) {
+            Services.BackgroundManager.initialize (panel.get_height ());
+            initialized_background_manager = true;
         }
     }
 
-    private void update_panel_dimensions () {
-        panel_height = panel.get_allocated_height ();
+    private void on_enter_monitor (Gdk.Monitor new_monitor) {
+        new_monitor.notify["geometry"].connect (queue_resize);
+        new_monitor.notify["scale"].connect (queue_resize);
+        new_monitor.notify["scale-factor"].connect (queue_resize);
 
-        // We just use our monitor because Gala makes sure we are always on the primary one
-        var monitor_dimensions = get_display ().get_monitor_at_window (get_window ()).get_geometry ();
-
-        if (!Services.DisplayConfig.is_logical_layout () && Gdk.Display.get_default () is Gdk.Wayland.Display) {
-            monitor_dimensions.width /= get_scale_factor ();
-            monitor_dimensions.height /= get_scale_factor ();
-            monitor_dimensions.x /= get_scale_factor ();
-            monitor_dimensions.y /= get_scale_factor ();
-        }
-
-        monitor_width = monitor_dimensions.width;
-        monitor_height = monitor_dimensions.height;
-
-        this.set_size_request (monitor_width, (popover_manager.current_indicator != null ? monitor_height : -1));
+        queue_resize ();
     }
 
-    private void update_visual () {
-        var visual = this.screen.get_rgba_visual ();
-
-        if (visual == null) {
-            warning ("Compositing not available, things will Look Bad (TM)");
-        } else {
-            this.set_visual (visual);
-        }
-    }
-
-    private bool on_key_pressed (uint keyval, uint keycode, Gdk.ModifierType state) {
-        if (keyval == Gdk.Key.Escape) {
-            popover_manager.close ();
-        }
-
-        return Gdk.EVENT_PROPAGATE;
-    }
-
-    public void set_expanded (bool expand) {
-        if (expand && !this.expanded) {
-            Services.BackgroundManager.get_default ().remember_window ();
-
-            this.expanded = true;
-            this.set_size_request (monitor_width, monitor_height);
-
-            if (desktop_panel != null) {
-                desktop_panel.focus ();
-            }
-        } else if (!expand) {
-            Services.BackgroundManager.get_default ().restore_window ();
-
-            this.expanded = false;
-            this.set_size_request (monitor_width, -1);
-            this.resize (monitor_width, 1);
+    private void on_toplevel_state_changed (Object obj, ParamSpec pspec) requires (obj is Gdk.Toplevel) {
+        unowned var toplevel = (Gdk.Toplevel) obj;
+        if (!(Gdk.ToplevelState.FOCUSED in toplevel.state)) {
+            popover_manager.current_indicator = null;
         }
     }
 
     public void toggle_indicator (string name) {
-        popover_manager.toggle_popover_visible (name);
-
-        if (desktop_panel != null) {
-            desktop_panel.focus ();
-        }
-    }
-
-    private int get_actual_height () {
-        if (!Services.DisplayConfig.is_logical_layout () && Gdk.Display.get_default () is Gdk.Wayland.Display) {
-            return get_allocated_height () * get_scale_factor ();
-        }
-
-        return get_allocated_height ();
-    }
-
-    private void init_x () {
-        var display = Gdk.Display.get_default ();
-        if (display is Gdk.X11.Display) {
-            unowned var xdisplay = ((Gdk.X11.Display) display).get_xdisplay ();
-
-            var window = ((Gdk.X11.Window) get_window ()).get_xid ();
-
-            var prop = xdisplay.intern_atom ("_MUTTER_HINTS", false);
-
-            var value = "anchor=4:hide-mode=0:size=-1,%d".printf (get_actual_height ());
-
-            xdisplay.change_property (window, prop, X.XA_STRING, 8, 0, (uchar[]) value, value.length);
-        }
+        panel.toggle_indicator (name);
     }
 
     public void registry_handle_global (Wl.Registry wl_registry, uint32 name, string @interface, uint32 version) {
         if (@interface == "io_elementary_pantheon_shell_v1") {
             desktop_shell = wl_registry.bind<Pantheon.Desktop.Shell> (name, ref Pantheon.Desktop.Shell.iface, uint32.min (version, 1));
-            unowned var window = get_window ();
-            if (window is Gdk.Wayland.Window) {
-                unowned var wl_surface = ((Gdk.Wayland.Window) window).get_wl_surface ();
+            unowned var window = get_surface ();
+            if (window is Gdk.Wayland.Surface) {
+                unowned var wl_surface = ((Gdk.Wayland.Surface) window).get_wl_surface ();
                 desktop_panel = desktop_shell.get_panel (wl_surface);
                 desktop_panel.set_anchor (TOP);
                 desktop_panel.set_hide_mode (NEVER);
-                desktop_panel.set_size (-1, get_actual_height ());
-
-                Idle.add_once (update_panel_dimensions); // Update again since we now can be 100% sure that we are on the primary monitor
             }
         }
     }
@@ -201,17 +136,105 @@ public class Wingpanel.PanelWindow : Gtk.Window {
     private void init_wl () {
         registry_listener.global = registry_handle_global;
         unowned var display = Gdk.Display.get_default ();
-        if (display is Gdk.Wayland.Display) {
-            unowned var wl_display = ((Gdk.Wayland.Display) display).get_wl_display ();
-            var wl_registry = wl_display.get_registry ();
-            wl_registry.add_listener (
-                registry_listener,
-                this
-            );
+        unowned var wl_display = ((Gdk.Wayland.Display) display).get_wl_display ();
+        var wl_registry = wl_display.get_registry ();
+        wl_registry.add_listener (
+            registry_listener,
+            this
+        );
 
-            if (wl_display.roundtrip () < 0) {
-                return;
+        if (wl_display.roundtrip () < 0) {
+            return;
+        }
+    }
+
+    private void update_background (Services.BackgroundState state, uint animation_duration) {
+        if (style_provider == null) {
+            style_provider = new Gtk.CssProvider ();
+            Gtk.StyleContext.add_provider_for_display (
+                Gdk.Display.get_default (),
+                style_provider,
+                Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            );
+        }
+
+        string css = """
+            panel {
+                transition: all %ums cubic-bezier(0.4, 0, 0.2, 1);
+            }
+        """.printf (animation_duration);
+
+        style_provider.load_from_string (css);
+
+        switch (state) {
+            case Services.BackgroundState.DARK :
+                panel.css_classes = {"color-light"};
+                break;
+            case Services.BackgroundState.LIGHT:
+                panel.css_classes = {"color-dark"};
+                break;
+            case Services.BackgroundState.MAXIMIZED:
+                panel.css_classes = {"maximized"};
+                break;
+            case Services.BackgroundState.TRANSLUCENT_DARK:
+                panel.css_classes = {
+                    "color-light",
+                    "translucent"
+                };
+                break;
+            case Services.BackgroundState.TRANSLUCENT_LIGHT:
+                panel.css_classes = {
+                    "color-dark",
+                    "translucent"
+                };
+                break;
+        }
+
+        if (desktop_panel == null) {
+            return;
+        }
+
+        switch (state) {
+            case Services.BackgroundState.DARK :
+            case Services.BackgroundState.LIGHT:
+            case Services.BackgroundState.MAXIMIZED:
+                desktop_panel.remove_blur ();
+                break;
+            case Services.BackgroundState.TRANSLUCENT_DARK:
+            case Services.BackgroundState.TRANSLUCENT_LIGHT:
+                desktop_panel.add_blur (0, 0, 0, 0, 0);
+                break;
+        }
+    }
+
+    public override void measure (
+        Gtk.Orientation orientation,
+        int for_size,
+        out int minimum,
+        out int natural,
+        out int minimum_baseline,
+        out int natural_baseline
+    ) {
+        if (orientation != HORIZONTAL) {
+            base.measure (orientation, for_size, out minimum, out natural, out minimum_baseline, out natural_baseline);
+            return;
+        }
+
+        minimum_baseline = natural_baseline = -1;
+
+        var monitor_width = int.MAX;
+        unowned var surface = get_surface ();
+        if (surface != null) {
+            unowned var monitor = get_display ().get_monitor_at_surface (surface);
+            if (monitor != null) {
+                monitor_width = monitor.geometry.width;
             }
         }
+
+        if (!Services.DisplayConfig.is_logical_layout ()) {
+            monitor_width /= get_scale_factor ();
+        }
+
+        minimum = natural = monitor_width;
     }
 }
