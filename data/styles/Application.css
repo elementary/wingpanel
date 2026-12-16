@@ -140,3 +140,32 @@ popover.indicator > contents {
     min-width: 20rem;
     padding: 0.25rem 0;
 }
+
+.flat avatar {
+    border: none;
+    box-shadow: none;
+}
+
+quicksettings .image-button.toggle:not(.flat) {
+    border-radius: 1em;
+}
+
+quicksettings .image-button:not(.flat) {
+    border: none;
+    box-shadow: none;
+    min-height: 2.1666rem; /* 26px */
+    min-width: 2.1666rem; /* 26px */
+}
+
+quicksettings .image-button:not(.flat) {
+    background: alpha(@text_color, 0.1);
+}
+
+quicksettings .image-button:not(.flat):checked {
+    background: @selected_bg_color;
+    color: @selected_fg_color;
+}
+
+quicksettings .image-button:not(.flat):disabled {
+    background: @insensitive_bg_color;
+}
