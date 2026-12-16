@@ -23,8 +23,9 @@ libwingpanel_deps = [
 libwingpanel_lib = library(
     'wingpanel-9',
     'Indicator.vala',
-    'IndicatorManager.vala',
+    'KeybindingHelper.vala',
     'PopoverMenuItem.vala',
+    'ServerType.vala',
     config_header,
     dependencies: [libwingpanel_deps, config_vapi],
     vala_header: 'wingpanel-9.h',

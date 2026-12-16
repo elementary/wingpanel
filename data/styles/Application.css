@@ -4,8 +4,6 @@ panel {
 }
 
 panel > box {
-    /* Keep in sync with Panel.vala height request */
-    min-height: 30px;
     /*Don't transition shadow etc to avoid visual issues with struts*/
     transition: background 200ms cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -26,7 +24,7 @@ panel.translucent.color-dark > box {
 }
 
 panel.translucent.color-light > box {
-    background-color: alpha(white, 0.3);
+    background-color: alpha(white, 0.5);
     box-shadow:
         inset 0 -1px 0 0 alpha(white, 0.15),
         inset 0 1px 0 0 alpha(white, 0.15),
@@ -95,6 +93,16 @@ panel.maximized indicator:checked > revealer {
         0 1px 2px alpha(black, 0.3);
 }
 
+.translucent.color-dark .composited-indicator .warning {
+    /*FIXME: replace with var(--BANANA-900) in Granite 9*/
+    color: #ad5f00;
+}
+
+.translucent.color-dark .composited-indicator .error {
+    /*FIXME: replace with var(--STRAWBERRY-500) in Granite 9*/
+    color: #c6262e;
+}
+
 .translucent.color-dark .composited-indicator image,
 .translucent.color-dark .composited-indicator spinner {
     -gtk-icon-shadow:
@@ -104,6 +112,18 @@ panel.maximized indicator:checked > revealer {
 
 .translucent.color-light .composited-indicator {
     text-shadow: none;
+}
+
+.maximized .composited-indicator .warning,
+.translucent.color-dark .composited-indicator .warning {
+    /*FIXME: replace with var(--BANANA-100) in Granite 9*/
+    color: #fff394;
+}
+
+.maximized .composited-indicator .error,
+.translucent.color-dark .composited-indicator .error {
+    /*FIXME: replace with var(--STRAWBERRY-300) in Granite 9*/
+    color: #ed5353;
 }
 
 .translucent.color-light .composited-indicator image,
