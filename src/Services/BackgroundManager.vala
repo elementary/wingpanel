@@ -140,7 +140,7 @@ namespace Wingpanel.Services {
             state_updated ();
         }
 
-        private void state_updated (uint animation_duration = Granite.TRANSITION_DURATION_IN_PLACE) {
+        private void state_updated (uint animation_duration = Granite.AnimationDuration.IN_PLACE) {
             if (!use_transparency) {
                 background_state_changed (BackgroundState.MAXIMIZED, animation_duration);
                 return;
