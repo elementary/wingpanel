@@ -4,6 +4,7 @@
  */
 
 public class Wingpanel..SettingsToggle : Gtk.Box {
+    public bool active { get; set; }
     public string action_name { get; set; }
     public string icon_name { get; set; }
     public string text { get; set; }
@@ -36,6 +37,8 @@ public class Wingpanel..SettingsToggle : Gtk.Box {
         bind_property ("action-name", button, "action-name");
         bind_property ("icon-name", button, "icon-name");
         bind_property ("text", label, "label");
+
+        button.bind_property ("active", this, "active", SYNC_CREATE | BIDIRECTIONAL);
 
         var middle_click_gesture = new Gtk.GestureClick () {
             button = Gdk.BUTTON_MIDDLE
