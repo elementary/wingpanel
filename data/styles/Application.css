@@ -146,14 +146,11 @@ settings-toggle .image-button.toggle {
 }
 
 settings-toggle .image-button {
+    background: color-mix(in srgb, @text_color 10%, transparent);
     border: none;
     box-shadow: none;
     min-height: 2.1666rem; /* 26px */
     min-width: 2.1666rem; /* 26px */
-}
-
-settings-toggle .image-button {
-    background: alpha(@text_color, 0.1);
 }
 
 settings-toggle .image-button:checked {
