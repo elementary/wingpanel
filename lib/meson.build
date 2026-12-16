@@ -25,6 +25,7 @@ libwingpanel_lib = library(
     'Indicator.vala',
     'KeybindingHelper.vala',
     'PopoverMenuItem.vala',
+    'SettingsToggle.vala',
     'ServerType.vala',
     config_header,
     dependencies: [libwingpanel_deps, config_vapi],
