@@ -1,10 +1,10 @@
-[DBus (name = "org.pantheon.gala")]
+[DBus (name = "io.elementary.gala")]
 public interface Wingpanel.Services.WMDBus : GLib.Object {
     private static WMDBus? instance = null;
     public static async void switch_workspace (bool backwards) {
         if (instance == null) {
             try {
-                instance = yield Bus.get_proxy (BusType.SESSION, "org.pantheon.gala", "/org/pantheon/gala");
+                instance = yield Bus.get_proxy (BusType.SESSION, "io.elementary.gala", "/io/elementary/gala");
             } catch (Error e) {
                 warning ("Failed to get gala dbus: %s", e.message);
                 return;
