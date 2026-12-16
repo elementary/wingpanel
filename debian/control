@@ -24,7 +24,7 @@ Homepage: https://github.com/elementary/wingpanel
 Package: io.elementary.wingpanel
 Architecture: any
 Depends:
-    gala (>= 8.3.0),
+    gala (>= 9.0.0),
     libwingpanel-9 (= ${binary:Version}),
     ${misc:Depends},
     ${shlibs:Depends}
