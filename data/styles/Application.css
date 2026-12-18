@@ -140,3 +140,24 @@ popover.indicator > contents {
     min-width: 20rem;
     padding: 0.25rem 0;
 }
+
+settings-toggle .image-button.toggle {
+    border-radius: 1em;
+}
+
+settings-toggle .image-button {
+    background: color-mix(in srgb, @text_color 10%, transparent);
+    border: none;
+    box-shadow: none;
+    min-height: 2.1666rem; /* 26px */
+    min-width: 2.1666rem; /* 26px */
+}
+
+settings-toggle .image-button:checked {
+    background: @selected_bg_color;
+    color: @selected_fg_color;
+}
+
+settings-toggle .image-button:disabled {
+    background: @insensitive_bg_color;
+}
