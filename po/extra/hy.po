@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: extra\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-02-07 11:05+0000\n"
-"PO-Revision-Date: 2026-11-28 21:04+0000\n"
+"PO-Revision-Date: 2026-12-19 21:04+0000\n"
 "Last-Translator: Davit Yedigaryan <davit.yedigaryan.1993@gmail.com>\n"
 "Language-Team: Armenian <https://l10n.elementaryos.org/projects/wingpanel/"
 "wingpanel-extra/hy/>\n"
@@ -53,7 +53,7 @@ msgstr "Թարմացված թարգմանություններ"
 
 #: data/wingpanel.metainfo.xml.in:52
 msgid "Fix incorrect scale factor in some sessions"
-msgstr "Որոշ աշխատաշրջաններում շտկվել է մասշտաբի սխալ գործակիցը"
+msgstr "Որոշ սեսիաներում շտկվել է մասշտաբի սխալ գործակիցը"
 
 #: data/wingpanel.metainfo.xml.in:94
 msgid "Always use elementary visual resources"

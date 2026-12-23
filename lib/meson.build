@@ -29,7 +29,7 @@ libwingpanel_lib = library(
     config_header,
     dependencies: [libwingpanel_deps, config_vapi],
     vala_header: 'wingpanel-9.h',
-    version: meson.project_version(),
+    version: '0',
     install: true,
     install_dir: [true, join_paths(get_option('includedir'), 'wingpanel-9'), true]
 )
@@ -39,7 +39,7 @@ pkg.generate(
     filebase: 'wingpanel-9',
     name: 'Wingpanel-9',
     description: 'Wingpanel Indicators API',
-    version: meson.project_version(),
+    version: '0',
     subdirs: 'wingpanel-9',
     variables: ['indicatorsdir=${libdir}/wingpanel-9'],
     requires: libwingpanel_deps
