@@ -39,7 +39,7 @@ pkg.generate(
     filebase: 'wingpanel-9',
     name: 'Wingpanel-9',
     description: 'Wingpanel Indicators API',
-    version: '0',
+    version: meson.project_version(),
     subdirs: 'wingpanel-9',
     variables: ['indicatorsdir=${libdir}/wingpanel-9'],
     requires: libwingpanel_deps
