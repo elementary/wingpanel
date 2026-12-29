@@ -2,25 +2,25 @@ io.elementary.wingpanel (8.0.4) noble; urgency=medium
 
   * Release 8.0.4 (#648)
 
- -- elementary, Inc. <builds@elementary.io>  Wed, 03 Dec 2025 16:16:20 +0000
+ -- elementary <builds@elementary.io>  Wed, 03 Dec 2025 16:16:20 +0000
 
 io.elementary.wingpanel (8.0.3) noble; urgency=medium
 
   * Release 8.0.3 (#604)
 
- -- elementary, Inc. <builds@elementary.io>  Mon, 10 Mar 2025 20:09:19 +0000
+ -- elementary <builds@elementary.io>  Mon, 10 Mar 2025 20:09:19 +0000
 
 io.elementary.wingpanel (8.0.2) noble; urgency=medium
 
   * Release 8.0.2 (#599)
 
- -- elementary, Inc. <builds@elementary.io>  Fri, 07 Feb 2025 11:21:48 +0000
+ -- elementary <builds@elementary.io>  Fri, 07 Feb 2025 11:21:48 +0000
 
 io.elementary.wingpanel (8.0.1) noble; urgency=medium
 
   * Release 8.0.1 (#581)
 
- -- elementary, Inc. <builds@elementary.io>  Wed, 18 Sep 2024 17:21:49 +0000
+ -- elementary <builds@elementary.io>  Wed, 18 Sep 2024 17:21:49 +0000
 
 io.elementary.wingpanel (8.0.0) noble; urgency=medium
 
@@ -60,7 +60,7 @@ io.elementary.wingpanel (3.0.3) bionic; urgency=medium
   * Update mutter-clutter-9.deps (#435)
   * Add support for Mutter 42 (#434)
 
- -- elementary, Inc. <builds@elementary.io>  Wed, 19 Oct 2022 02:49:32 +0000
+ -- elementary <builds@elementary.io>  Wed, 19 Oct 2022 02:49:32 +0000
 
 io.elementary.wingpanel (3.0.2) bionic; urgency=medium
 
@@ -69,7 +69,7 @@ io.elementary.wingpanel (3.0.2) bionic; urgency=medium
   * Update README.md (#425)
   * AppData: Remove desktop app type (#421)
 
- -- elementary, Inc. <builds@elementary.io>  Sat, 18 Dec 2021 19:33:45 +0000
+ -- elementary <builds@elementary.io>  Sat, 18 Dec 2021 19:33:45 +0000
 
 io.elementary.wingpanel (3.0.1) bionic; urgency=medium
 
@@ -77,7 +77,7 @@ io.elementary.wingpanel (3.0.1) bionic; urgency=medium
   * Add initial support for Mutter 41 (#413)
   * Add initial support for Mutter 40 (#407)
 
- -- elementary, Inc. <builds@elementary.io>  Mon, 27 Sep 2021 20:33:11 +0000
+ -- elementary <builds@elementary.io>  Mon, 27 Sep 2021 20:33:11 +0000
 
 io.elementary.wingpanel (3.0.0) bionic; urgency=medium
 
@@ -108,7 +108,7 @@ io.elementary.wingpanel (3.0.0) bionic; urgency=medium
   * Switch: Use ModelButton instead of Container (#318)
   * Separator: Mark as deprecated (#333)
 
- -- elementary, Inc. <builds@elementary.io>  Tue, 13 Jul 2021 23:37:13 +0000
+ -- elementary <builds@elementary.io>  Tue, 13 Jul 2021 23:37:13 +0000
 
 io.elementary.wingpanel (2.3.2) bionic; urgency=medium
 

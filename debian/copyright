@@ -1,16 +1,16 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Source: https://github.com/elementary/wingpanel
 Upstream-Name: wingpanel
-Upstream-Contact: elementary, Inc. <builds@elementary.io>
+Upstream-Contact: elementary <builds@elementary.io>
 
 Files: *
 Copyright:
- 2011-2024 elementary, Inc. <https://elementary.io>
+ 2011-2024 elementary <https://elementary.io>
 License: GPL-3.0+
 
 Files: debian/*
 Copyright:
- 2011-2024 elementary, Inc. <builds@elementary.io>
+ 2011-2024 elementary <builds@elementary.io>
 License: GPL-3.0+
  This program is free software: you can redistribute it and/or modify
  it under the terms of the GNU General Public License as published by
