@@ -9,7 +9,6 @@ Build-Depends:
     libjson-glib-dev,
     libmutter-18-dev | libmutter-17-dev | libmutter-16-dev | libmutter-15-dev | libmutter-14-dev | libmutter-13-dev,
     libgee-0.8-dev,
-    libgirepository1.0-dev,
     libglib2.0-dev (>= 2.32),
     libgranite-7-dev,
     libgtk-4-dev,
