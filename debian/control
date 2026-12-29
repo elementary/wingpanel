@@ -3,7 +3,7 @@ Section: x11
 Priority: optional
 Maintainer: elementary <builds@elementary.io>
 Build-Depends:
-    debhelper (>= 10.5.1),
+    debhelper-compat (= 13),
     gettext,
     libgala-dev (>= 8.3.0),
     libjson-glib-dev,
