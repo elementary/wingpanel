@@ -29,7 +29,7 @@ Depends:
     ${shlibs:Depends}
 Provides: indicator-renderer
 Description: Top panel for Pantheon
-    An extensible container for system indicators
+ An extensible container for system indicators
 
 Package: libwingpanel-9
 Architecture: any
@@ -38,9 +38,9 @@ Depends:
     ${shlibs:Depends},
     ${misc:Depends}
 Description: A super sexy space-saving top panel
-    An extensible container for system indicators
-    .
-    This package contains the shared library used for wingpanel.
+ An extensible container for system indicators
+ .
+ This package contains the shared library used for wingpanel.
 
 Package: libwingpanel-9-dev
 Section: libdevel
@@ -51,6 +51,6 @@ Depends:
     libwingpanel-9 (= ${binary:Version}),
     ${misc:Depends}
 Description: Library to build plugins for WingPanel (development files)
-    An extensible container for system indicators
-    .
-    This package contains the development files used for wingpanel.
+ An extensible container for system indicators
+ .
+ This package contains the development files used for wingpanel.
