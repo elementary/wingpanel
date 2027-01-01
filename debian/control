@@ -37,7 +37,7 @@ Multi-Arch: same
 Depends:
     ${shlibs:Depends},
     ${misc:Depends}
-Description: A super sexy space-saving top panel
+Description: Super sexy space-saving top panel
  An extensible container for system indicators
  .
  This package contains the shared library used for wingpanel.
