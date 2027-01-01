@@ -5,11 +5,6 @@ Upstream-Contact: elementary <builds@elementary.io>
 
 Files: *
 Copyright:
- 2011-2024 elementary <https://elementary.io>
-License: GPL-3.0+
-
-Files: debian/*
-Copyright:
  2011-2024 elementary <builds@elementary.io>
 License: GPL-3.0+
 
